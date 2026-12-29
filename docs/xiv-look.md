@@ -130,6 +130,22 @@ Then in game: `/addon reload xihq`. Options:
 - The program itself: `xihq-xivimport.exe [--status <file>] <XIV folder | auto> <output folder> [theme]`.
   `xihq-xivimport.exe --find` prints where it finds XIV.
 
+## Free substitute fonts
+
+Without XIV, XI:HQ draws its text in the system font (Segoe UI on Windows). Free, OFL-licensed
+typefaces can take the faces' places instead: put static `.ttf` files named `body.ttf`,
+`body-bold.ttf`, `title.ttf`, `label.ttf`, `number.ttf` and `counter.ttf` in
+`Ashita\config\addons\xihq\fonts` and reload (`/addon reload xihq`). A face with no file keeps the
+system font; with no files at all, nothing changes. `tools\install-fonts.ps1` downloads a tested set
+(Inter, Antonio, Cinzel, Sorts Mill Goudy and Bai Jamjuree from Google Fonts) into that folder,
+and widens the Bai Jamjuree Bold numbers with `tools\widen-font.py` (Python + fontTools) so the
+parameter numerals have FFXIV's wide proportions.
+
+These are ImGui fonts, drawn where the system font was drawn: they do not need the import above, and
+an import's own typefaces, when present, still take precedence on the text XIV's typefaces draw.
+**Text size** (HUD & Windows > Size) makes the text bigger without making the elements bigger, with
+any of these fonts or the system one.
+
 ## Tips
 
 - Screenshots of XI:HQ with the import on show XIV's own art. Keep those to yourself; switch **XIV's

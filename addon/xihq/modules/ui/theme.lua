@@ -18,7 +18,7 @@ local xivfont = require('modules.ui.xivfont');
 
 -- imported: FFXIV's pieces are there. look: drawn with them (settings.xiv_look; off: the drawn look in
 -- FFXIV's colours, even when imported). ready: both, what every piece below goes by.
-local M = { ready = false, imported = false, look = true, s = 1, themeId = 'dark' };
+local M = { ready = false, imported = false, look = true, s = 1, fontScale = 1, themeId = 'dark' };
 
 -- FFXIV's dark theme colours.
 M.C = {
@@ -133,6 +133,26 @@ function M.init()
         M.fontBold = M.fontBold or (bold and bold ~= regular and font(bold)) or M.font;
         pcall(fb.add, M.fontBold);
         pcall(fb.load);   -- the fallbacks as fonts of their own, for text in runs (Ashita can't merge them)
+    end
+    -- Substitute faces from config\addons\xihq\fonts\ (tools/install-fonts.ps1): a present file takes its
+    -- face (body replaces the system font above); absent: everything stays as above.
+    if not M.faceFonts then
+        M.faceFonts = {};
+        local dir = AshitaCore:GetInstallPath() .. 'config\\addons\\xihq\\fonts\\';
+        local fb = require('modules.ui.fontfallback');
+        local function faceFont(file)
+            local f = font(file);
+            if f then pcall(fb.add, f); end
+            return f;
+        end
+        local body = faceFont(dir .. 'body.ttf');
+        if body then M.font = body; end
+        local bodyBold = faceFont(dir .. 'body-bold.ttf');
+        if bodyBold then M.fontBold = bodyBold; end
+        for _, name in ipairs({ 'title', 'label', 'number', 'counter' }) do
+            M.faceFonts[name] = faceFont(dir .. name .. '.ttf');
+        end
+        pcall(fb.load);
     end
 end
 
@@ -259,9 +279,18 @@ function M.white()
 end
 
 ---Runs fn with a font at a size (in 1080p pixels; grows with the screen).
+---The font for a face ('title' etc.), bold (true) or body (nil): a face's own font from
+---config\addons\xihq\fonts\ when its file is there, else the bold/body font as before.
+function M.fontFor(face)
+    if type(face) == 'string' then return (M.faceFonts and M.faceFonts[face]) or M.fontBold or M.font; end
+    if face then return M.fontBold or M.font; end
+    return M.font;
+end
+
+---Runs fn with a font at a size (in 1080p pixels; grows with the screen, and with the text size setting).
 function M.withFont(size, bold, fn)
-    local f = bold and M.fontBold or M.font;
-    local pushed = pcall(imgui.PushFont, f, math.floor(size * M.s + 0.5));
+    local f = M.fontFor(bold);
+    local pushed = pcall(imgui.PushFont, f, math.floor(size * M.s * (M.fontScale or 1) + 0.5));
     local ok, err = pcall(fn);
     if pushed then imgui.PopFont(); end
     if not ok then error(err, 0); end

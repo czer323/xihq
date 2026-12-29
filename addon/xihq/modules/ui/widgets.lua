@@ -27,11 +27,12 @@ local function xiv() return theme.xivFonts ~= false and xivfont.ready; end
 -- (text is measured and drawn thousands of times a frame: no tables or functions made each time; ImGui reads
 -- a point as it's given)
 local BLACK, AT = { 0, 0, 0 }, { 0, 0 };
-local pDl, pX, pY, pSh, pC, pShadow;
+local pDl, pX, pY, pSh, pC, pShadow, pBold, pShOff;
 local function eachPiece(t, dx)   -- symbols and Japanese the font lacks: in the fallbacks
-    if pShadow then AT[1], AT[2] = pX + dx + 1, pY + 1; pDl:AddText(AT, pSh, t); end
+    if pShadow then AT[1], AT[2] = pX + dx + (pShOff or 1), pY + (pShOff or 1); pDl:AddText(AT, pSh, t); end
     AT[1], AT[2] = pX + dx, pY;
     pDl:AddText(AT, pC, t);
+    if pBold then AT[1] = pX + dx + S(); pDl:AddText(AT, pC, t); end   -- faux bold (counter face only)
 end
 local function eachText(text) fallback.each(text, eachPiece); end
 local function measurePlain(text)
@@ -40,15 +41,15 @@ local function measurePlain(text)
 end
 -- the font at a size (theme.withFont's, without a function made for it): whether it was pushed
 local function pushFont(size, bold)
-    local f = bold and theme.fontBold or theme.font;
-    return pcall(imgui.PushFont, f, math.floor(size * theme.s + 0.5));
+    local f = theme.fontFor(bold);
+    return pcall(imgui.PushFont, f, math.floor(size * theme.s * (theme.fontScale or 1) + 0.5));
 end
 
 ---Text size at a font size (1080p px).
 function W.measure(text, size, bold)
     text = shown(text);
     if xiv() then
-        local w, h = xivfont.measure(text, (size or 15) * S(), face(bold));
+        local w, h = xivfont.measure(text, (size or 15) * S() * (theme.fontScale or 1), face(bold));
         if w then return w, h; end
     end
     local pushed = pushFont(size or 15, bold);
@@ -62,7 +63,7 @@ end
 function W.text(dl, x, y, text, col, size, bold, shadow)
     text = shown(text);
     if xiv() then
-        local px, f = (size or 15) * S(), face(bold);
+        local px, f = (size or 15) * S() * (theme.fontScale or 1), face(bold);
         if xivfont.measure(text, px, f) then
             local c = col or theme.C.text;
             if shadow ~= false then
@@ -76,9 +77,9 @@ function W.text(dl, x, y, text, col, size, bold, shadow)
         end
     end
     local pushed = pushFont(size or 15, bold);
-    pDl, pX, pY, pSh, pC, pShadow = dl, x, y, theme.u32(BLACK, 0.75), theme.u32(col or theme.C.text), shadow ~= false;
+    pDl, pX, pY, pSh, pC, pShadow, pBold, pShOff = dl, x, y, theme.u32(BLACK, 0.75), theme.u32(col or theme.C.text), shadow ~= false, bold == 'counter' or nil, bold == 'counter' and 2 or 1;
     local ok, err = pcall(eachText, text);
-    pDl = nil;
+    pDl, pBold = nil, nil;
     if pushed then imgui.PopFont(); end
     if not ok then error(err, 0); end
 end

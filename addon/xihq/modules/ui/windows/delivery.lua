@@ -222,7 +222,7 @@ local function draw(win)
     local fy = win.y + win.h - foot + 6 * s;
     theme.rule(dl, win.x, win.x + win.w, fy - 4 * s);
     W.label(dl, win.x + 4 * s, fy + 3 * s, 'GIL', 14);
-    W.text(dl, win.x + 4 * s + W.measure('GIL', 14, 'label') + 8 * s, fy + 2 * s, fmt(game.gil()), theme.C.accent, 15, 'number');
+    W.text(dl, win.x + 4 * s + W.measure('GIL', 14, 'label') + 8 * s, fy + 2 * s, fmt(game.gil()), theme.C.accent, 15, 'counter');
     local note = delivery.note;
     if note and moogle.now() - note.t < M.NOTE_FOR then
         W.textRight(dl, win.x + win.w - 4 * s, fy + 3 * s, note.text, note.bad and theme.C.orange or theme.C.dim, 13);

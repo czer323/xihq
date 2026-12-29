@@ -481,7 +481,7 @@ local function drawGil(win)
     local coin = M.COIN * s;
     local right = win.x + win.w - coin - 6 * s;
     if not M.drawNumber(dl, right, win.y + (win.h - 22 * M.DIGIT * s) / 2, text, s) then
-        W.textRight(dl, right, win.y + 4 * s, text, theme.C.gold, 20, 'number');
+        W.textRight(dl, right, win.y + (win.h - 30 * s) / 2, text, theme.C.gold, 30, 'counter');   -- gil's own face, sized to XIV's Money digits at 100%
     end
     M.drawCoin(dl, win.x + win.w - coin / 2, win.y + win.h / 2, coin / 2);
     imgui.SetCursorScreenPos({ win.x, win.y });

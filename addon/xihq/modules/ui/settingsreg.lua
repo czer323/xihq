@@ -152,6 +152,9 @@ add{ page = 'hud.size', group = 'Size', kind = 'choice', key = 'ui.base_step', l
 add{ page = 'hud.size', group = 'Size', kind = 'slider', key = 'ui.scale', label = 'Default size',
      tip = 'For anything not sized in HUD Layout.', default = 1.0, min = 0.6, max = 1.6, step = 0.05, fmt = pct,
      held = function () wm().holdSize(); end };
+add{ page = 'hud.size', group = 'Size', kind = 'slider', key = 'ui.font_scale', label = 'Text size',
+    tip = 'UI text only, bigger without bigger elements. Fonts other than the system one: body/title/label/number/counter.ttf in config\\addons\\xihq\\fonts (tools/install-fonts.ps1). Chat has its own in Chat settings.',
+    default = 1.0, min = 0.8, max = 2.0, step = 0.05, fmt = pct };
 add{ page = 'hud.size', group = 'HUD Layout', kind = 'action', label = 'HUD sizes', tip = 'Clears sizes set in HUD Layout.',
      button = 'Apply to every HUD element', run = function (env)
          for _, st in pairs(rawget(env.S.ui, 'windows') or {}) do if type(st) == 'table' then st.size = nil; end end

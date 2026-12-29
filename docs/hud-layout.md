@@ -77,6 +77,8 @@ Sizes come in three layers, as in XIV. The first two are in the settings' **HUD 
 The chat window follows the same three layers. Its **Text size** setting comes on top of them, and
 when its size changes the window grows or shrinks with its text, keeping its bottom-left corner.
 
+**Text size** (HUD & Windows > Size, 80% to 200%) grows only the text, on top of the three layers: elements keep their size, so at high values some labels may crowd their neighbours. It does not affect the chat window, which has its own Text size.
+
 While you drag **Default size**, the HUD follows it as you go and the settings window keeps its size
 until you let go. Then everything settles once.
 

@@ -144,6 +144,7 @@ local defaults = T{
     ui = T{
         enabled        = true,  -- XIHQ's own windows (Character, Inventory, Actions, hotbars, ...)
         scale          = 1.0,
+        font_scale     = 1.0,     -- UI text only (not elements): substitute faces in config\addons\xihq\fonts
         own_menu       = true,  -- '-' opens the System menu instead of the game's main menu
         base_step      = 0,     -- 0: grows with the screen; 100/150/200/300: as XIV's UI scale (100% = 1080p)
         hud_layout     = 1,     -- the HUD layout in use (1-4)

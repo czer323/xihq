@@ -628,6 +628,7 @@ drawFrame = function (scale)
     local capturing = require('modules.ui.menugap').capturingNow();
     if M.S and M.S.enabled and gamestate.loggedIn() and not require('modules.ui.hideall').hidden and not capturing then
         theme.s = wm.base(scale) * (M.S.scale or 1);
+        theme.fontScale = M.S.font_scale or 1;
         theme.xivFonts = M.S.xiv_fonts ~= false;
         theme.useLook(rawget(M.S, 'xiv_look') ~= false);
         require('modules.ui.themes').sync(M.S);   -- the chosen theme (only redone when it changed)

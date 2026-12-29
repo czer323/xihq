@@ -331,6 +331,7 @@ function M.expFill(dl, x0, y0, x1, y1, frac, lo, hi, s)
     theme.hGradientFill(dl, x0, y0, x1, y1, 2 * s, lo, hi, fx, fx);
 end
 
+local outlined;   -- defined below with the party list's rim text; forward-declared for drawExp
 local function drawExp(win)
     local s, dl = win.s, win.dl;
     local k = M.expInfo();
@@ -349,7 +350,7 @@ local function drawExp(win)
     local parts = M.expParts(k, x1 - x0 - 4 * s, s);
     for _, p in ipairs(parts) do
         x = x + (p.gap or 0) * s;
-        W.text(dl, x, ty + (p.dy or 0) * s, p.text, p.col, p.size, p.face);
+        outlined(dl, x, ty + (p.dy or 0) * s, p.text, p.col, p.size, p.face, { 0.92, 0.84, 0.58, 0.8 });
         x = x + W.measure(p.text, p.size, p.face) + (p.tight and 1 or 4) * s;
     end
 end
@@ -362,26 +363,27 @@ M.SUB_DIM = 0.4;
 ---restricted). Too narrow: the merits go first, then the "Lv" and "EXP" / "LP" labels.
 function M.expParts(k, w, s)
     s = s or 1;
+    local jobW = W.measure(k.job, 17);   -- gaps below mirror the reference: Lv at ~0.3 job-widths, EXP at ~0.55
     local sub = k.sub;
     local subCol = M.PARAM_TAG_COL;
     if sub and sub.dim then subCol = { subCol[1], subCol[2], subCol[3], M.SUB_DIM }; end
     local function build(lv, label, extra)
         local out = {};
         local function add(p) out[#out + 1] = p; end
-        add({ text = k.job, col = theme.C.title, size = 14, face = true });
-        if lv then add({ text = 'Lv', col = theme.C.dim, size = 11, face = 'label', dy = 2 }); end
-        add({ text = tostring(k.level), col = theme.C.title, size = 14, face = true });
+        add({ text = k.job, col = theme.C.title, size = 17 });
+        if lv then add({ text = 'Lv', col = theme.C.title, size = 17, face = 'number', tight = true, gap = math.max(0, math.floor(0.3 * jobW / s + 0.5) - 4) }); end
+        add({ text = tostring(k.level), col = theme.C.title, size = 17, face = 'number' });
         if sub then
             local known = (sub.level or 0) > 0;
-            add({ text = '/' .. sub.job, col = subCol, size = 13, face = true, dy = 1, gap = 2, tight = known });
-            if known then add({ text = tostring(sub.level), col = subCol, size = 13, face = true, dy = 1 }); end
+            add({ text = '/' .. sub.job, col = subCol, size = 16, dy = 1, gap = 2, tight = known });
+            if known then add({ text = tostring(sub.level), col = subCol, size = 16, dy = 1, face = 'number' }); end
         end
         local nums = k.capped and '-/-' or ('%s/%s'):format(M.commas(k.cur), M.commas(k.need));
         if label then
-            add({ text = k.label, col = theme.C.dim, size = 11, face = 'label', dy = 2, gap = 10 });
-            add({ text = nums, col = theme.C.title, size = 14, face = true });
+            add({ text = k.label, col = theme.C.title, size = 17, gap = math.max(0, math.floor(0.55 * jobW / s + 0.5) - 4) });
+            add({ text = nums, col = theme.C.title, size = 17 });
         else
-            add({ text = nums, col = theme.C.title, size = 14, face = true, gap = 10 });
+            add({ text = nums, col = theme.C.title, size = 17, gap = math.max(0, math.floor(0.55 * jobW / s + 0.5) - 4) });
         end
         if extra and k.extra then add({ text = k.extra, col = theme.C.dim, size = 13, gap = 10 }); end
         return out;
@@ -648,9 +650,9 @@ end
 local function mix(a, b, t) return { a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t, a[3] + (b[3] - a[3]) * t, 1 }; end
 
 -- Text with a dark rim all round, as FFXIV draws names over the world.
-local function outlined(dl, x, y, text, col, size, bold)
+outlined = function(dl, x, y, text, col, size, bold, rimA)
     local o = math.max(1, math.floor(1.2 * theme.s + 0.5));
-    local rim = { 0, 0, 0, 0.8 };
+    local rim = type(rimA) == 'table' and rimA or { 0, 0, 0, rimA or 0.8 };
     W.text(dl, x - o, y, text, rim, size, bold, false);
     W.text(dl, x + o, y, text, rim, size, bold, false);
     W.text(dl, x, y - o, text, rim, size, bold, false);
@@ -947,7 +949,7 @@ local function slotBadge(dl, x0, y0, n, s, a, own)
             theme.u32({ 1, 0.86, 0.50 }, 0.8 * a), theme.u32({ 1, 0.86, 0.50 }, 0.8 * a), theme.u32({ 1, 0.8, 0.4 }, 0), theme.u32({ 1, 0.8, 0.4 }, 0));
         dl:AddRect({ x0, y0 }, { x0 + sz, y0 + sz }, theme.u32({ 0.45, 0.25, 0.05 }, a), 2.5 * s, 0, 1 * s);
     end
-    W.textCentre(dl, x0 + sz / 2, y0 - 1 * s, tostring(n), { 1, 1, 1, a }, 13, true);
+    W.textCentre(dl, x0 + sz / 2, y0 - 1 * s, tostring(n), { 1, 1, 1, a }, 13, 'number');
 end
 
 -- The targeted member's mark at the row's left edge: FFXIV's blue arrow.
@@ -1081,8 +1083,8 @@ local function drawRow(dl, win, p, i, y, cur, leader, aggro, s)
         outlined(dl, nx, y + 6 * s, 'Lv', { 1, 1, 1, a }, 11, true);
         nx = nx + W.measure('Lv', 11, true) + 1 * s;
         local lv = tostring(p.level);
-        outlined(dl, nx, y + 2 * s, lv, { 1, 1, 1, a }, 15, true);
-        nx = nx + W.measure(lv, 15, true) + 5 * s;
+        outlined(dl, nx, y + 2 * s, lv, { 1, 1, 1, a }, 15, 'number');
+        nx = nx + W.measure(lv, 15, 'number') + 5 * s;
     end
     local nameCol = p.trust and { 0.80, 0.92, 0.80, a } or { 1, 1, 1, a };
     -- casting: what, over a thin gauge, on the right of the name's line (the name keeps the left)
@@ -1100,8 +1102,8 @@ local function drawRow(dl, win, p, i, y, cur, leader, aggro, s)
     local b0, b1 = L.bars[1], L.bars[2];
     partyBar(dl, L.hp[1], b0, L.hp[2], b1, p.hpp / 100, p.hpp <= 25 and M.PARTY_HP_LOW or M.PARTY_HP, s, a);
     partyBar(dl, L.mp[1], b0, L.mp[2], b1, p.mpp / 100, M.PARTY_MP, s, a);
-    rimRight(dl, L.hp[2], L.nums, tostring(p.hp), { 1, 1, 1, a }, 15, true);
-    rimRight(dl, L.mp[2], L.nums, tostring(p.mp), { 1, 1, 1, a }, 15, true);
+    rimRight(dl, L.hp[2], L.nums, tostring(p.hp), { 1, 1, 1, a }, 15, 'number');   -- party numerals in the number face
+    rimRight(dl, L.mp[2], L.nums, tostring(p.mp), { 1, 1, 1, a }, 15, 'number');
     -- the statuses to the right (their times under them)
     if p.here and L.statuses[3] >= M.PARTY_ICON * s then
         M.drawStatuses(dl, L.statuses[1], L.statuses[2], L.statuses[3], M.memberStatuses(p), M.PARTY_ICON, s);
@@ -1119,7 +1121,7 @@ local function drawRow(dl, win, p, i, y, cur, leader, aggro, s)
             local tx = L.tp[1] + (L.tp[2] - L.tp[1]) * t / 3;
             dl:AddLine({ tx, t0 }, { tx, t1 }, theme.u32({ 0, 0, 0 }, 0.6 * a), 1.2 * s);
         end
-        rimRight(dl, L.tpNum[1], L.tpNum[2], tostring(p.tp), { k.numCol[1], k.numCol[2], k.numCol[3], a }, k.ready and 14 or 12, k.ready);
+        rimRight(dl, L.tpNum[1], L.tpNum[2], tostring(p.tp), { k.numCol[1], k.numCol[2], k.numCol[3], a }, k.ready and 14 or 12, 'number');
         local mx, my = imgui.GetMousePos();
         if mx >= L.tp[1] and mx <= L.tpNum[1] and my >= t0 - 6 * s and my <= y + (ROW - 2) * s then
             W.tip({ { ('TP %d / %d'):format(p.tp, M.TP_MAX), theme.C.title, 14, true },

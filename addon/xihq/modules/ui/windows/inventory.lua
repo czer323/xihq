@@ -510,8 +510,8 @@ local function draw(win)
     local ly = fy + 9 * s;
     W.label(dl, x0 + 4 * s, ly + 2 * s, 'GIL', 14);
     local gx = x0 + 4 * s + W.measure('GIL', 14, 'label') + 8 * s;
-    W.text(dl, gx, ly + 1 * s, g, theme.C.accent, 15, 'number');
-    local cx = gx + W.measure(g, 15, 'number') + 14 * s;
+    W.text(dl, gx, ly + 1 * s, g, theme.C.accent, 15, 'counter');
+    local cx = gx + W.measure(g, 15, 'counter') + 14 * s;
     if pill(dl, '##invcur', cx, ly, 80 * s, 22 * s, 'Currency') then wm.toggle('currency'); end
     local lx = cx + 86 * s + itemlist.footerButton(dl, 'inventory', cx + 86 * s, ly, wm.S, wm.saved) + 6 * s;   -- Grid / List
     -- Stack: while any item is in part stacks that could be one (or they're being merged); shows them

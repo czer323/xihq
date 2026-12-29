@@ -30,8 +30,7 @@ Your settings carry over from older versions as they were. The `/xihq` commands 
 ## HUD & Windows
 
 | Page | Settings |
-| --- | --- |
-| Size | Base size and default size, sizes for every HUD element, Open HUD Layout. See [HUD Layout and scaling](hud-layout.md). |
+| Size | Base size, default size and text size (UI text only, without bigger elements), sizes for every HUD element, Open HUD Layout. Substitute typefaces: `body.ttf`, `title.ttf`, `label.ttf`, `number.ttf` and `counter.ttf` in `Ashita\config\addons\xihq\fonts` (see [Free substitute fonts](xiv-look.md#free-substitute-fonts)); absent files keep the system font. See [HUD Layout and scaling](hud-layout.md). |
 | XIV Look | XIV's look and typefaces, the theme, Import, the XIV folder, your own themes. See [The XIV look](xiv-look.md). |
 | On Screen | The game's own HUD, hiding in events, each HUD element shown or hidden (bars, buffs, party list, EXP bar, Duty Tracker, Treasure Pool, gains, minimap, main menu, gil, chat, hotbars), the tick timers. |
 | Bags | Items shown as a grid or a list, Hide equipped, Auto-stack. See [Windows](windows.md#windows-on-keys). |

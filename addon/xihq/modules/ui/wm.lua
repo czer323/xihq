@@ -963,6 +963,7 @@ function M.draw(scale)
     local held = M.sizeHeld();
     if not held or not M.steadyS then M.steadyS = M.baseS * (M.S.scale or 1); end
     theme.s = held and M.steadyS or M.baseS * (M.S.scale or 1);
+    theme.fontScale = (M.S and M.S.font_scale) or 1;
     local ed = M.editor and M.editor.on and M.editor;
     if not ed and not held and sw > 0 and sh > 0 then pcall(M.reanchor, sw, sh); end
     M.popupOpen = imgui.IsPopupOpen('', ImGuiPopupFlags_AnyPopupId + ImGuiPopupFlags_AnyPopupLevel);
@@ -978,7 +979,7 @@ function M.draw(scale)
     SPACING[1], SPACING[2] = 6 * theme.s, 6 * theme.s;
     imgui.PushStyleVar(ImGuiStyleVar_ItemSpacing, SPACING);
     imgui.PushStyleVar(ImGuiStyleVar_ScrollbarSize, 10 * theme.s);
-    local pushed = pcall(imgui.PushFont, theme.font, math.floor(15 * theme.s + 0.5));
+    local pushed = pcall(imgui.PushFont, theme.font, math.floor(15 * theme.s * (theme.fontScale or 1) + 0.5));
     W.beginFrame();
     if ed then pcall(ed.drawBack, sw, sh); end
     if screenText.w ~= sw or screenText.h ~= sh then
