@@ -96,10 +96,10 @@ local function members(dl, x, y, w, h)
                 nx = nx + 16 * s;
             end
             W.text(ldl, nx, ry + 6 * s, p.name, { theme.C.text[1], theme.C.text[2], theme.C.text[3], a }, 16, true);
-            if p.slot == 0 then W.text(ldl, nx + W.measure(p.name, 16, true) + 8 * s, ry + 9 * s, '(you)', theme.C.dim, 12); end
+            if p.slot == 0 then W.text(ldl, nx + W.measure(p.name, 16, true) + 8 * s, W.onBaseline(ry + 6 * s, 16, true, 12) or (ry + 9 * s), '(you)', theme.C.dim, 12); end
             -- where
             local where = p.here and '' or M.zoneName(p.zone or 0);
-            if where ~= '' then W.textRight(ldl, lx + lw - 10 * s, ry + 8 * s, where, theme.C.dim, 12); end
+            if where ~= '' then W.textRight(ldl, lx + lw - 10 * s, W.onBaseline(ry + 6 * s, 16, true, 12) or (ry + 8 * s), where, theme.C.dim, 12); end
             -- HP / MP
             local gx = bx + 52 * s;
             local gw = lw - (gx - lx) - 14 * s;

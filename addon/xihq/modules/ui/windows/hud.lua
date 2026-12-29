@@ -130,7 +130,7 @@ local function paramBar(dl, x0, x1, y, label, value, frac, col, s, ticks)
         dl:AddLine({ tx, y + 1 * s }, { tx, y + h - 1 * s }, theme.u32({ 0, 0, 0 }, 0.75), 1.5 * s);
     end
     local ny = y + h + 2 * s;
-    W.text(dl, x0 + 4 * s, ny + (M.PARAM_NUM - M.PARAM_LABEL) * 0.62 * s, label, theme.C.text, M.PARAM_LABEL, 'number');
+    W.text(dl, x0 + 4 * s, W.onBaseline(ny, M.PARAM_NUM, 'number', M.PARAM_LABEL, 'number') or (ny + (M.PARAM_NUM - M.PARAM_LABEL) * 0.62 * s), label, theme.C.text, M.PARAM_LABEL, 'number');
     W.text(dl, x0 + 34 * s, ny, tostring(value), theme.C.title, M.PARAM_NUM, 'number');
 end
 
@@ -348,9 +348,13 @@ local function drawExp(win)
     dl:AddRect({ x0, y0 - 1 * s }, { x1, y1 + 1 * s }, theme.u32({ 0, 0, 0 }, 0.8), 2 * s, 0, 1 * s);
     local ty, x = y1 + 4 * s, x0 + 2 * s;
     local parts = M.expParts(k, x1 - x0 - 4 * s, s);
+    -- one shared baseline (the job piece's): faces and sizes sit by their tops otherwise
+    local base = parts[1] and W.ascent(parts[1].size, parts[1].face);
+    local baseY = base and ty + base;
     for _, p in ipairs(parts) do
         x = x + (p.gap or 0) * s;
-        outlined(dl, x, ty + (p.dy or 0) * s, p.text, p.col, p.size, p.face, { 0.92, 0.84, 0.58, 0.8 });
+        local py = baseY and (baseY - (W.ascent(p.size, p.face) or base)) + (p.dy or 0) * s or (ty + (p.dy or 0) * s);
+        outlined(dl, x, py, p.text, p.col, p.size, p.face, { 0.92, 0.84, 0.58, 0.8 });
         x = x + W.measure(p.text, p.size, p.face) + (p.tight and 1 or 4) * s;
     end
 end
@@ -371,8 +375,8 @@ function M.expParts(k, w, s)
         local out = {};
         local function add(p) out[#out + 1] = p; end
         add({ text = k.job, col = theme.C.title, size = 17 });
-        if lv then add({ text = 'Lv', col = theme.C.title, size = 17, face = 'number', tight = true, gap = math.max(0, math.floor(0.3 * jobW / s + 0.5) - 4) }); end
-        add({ text = tostring(k.level), col = theme.C.title, size = 17, face = 'number' });
+        if lv then add({ text = 'Lv', col = theme.C.title, size = 14, face = 'number', tight = true, gap = math.max(0, math.floor(0.3 * jobW / s + 0.5) - 4) }); end
+        add({ text = tostring(k.level), col = theme.C.title, size = 14, face = 'number' });
         if sub then
             local known = (sub.level or 0) > 0;
             add({ text = '/' .. sub.job, col = subCol, size = 16, dy = 1, gap = 2, tight = known });
@@ -408,10 +412,12 @@ end
 
 
 local casting = require('modules.ui.casting');
-M.CAST_COL = { 1.00, 0.46, 0.72, 1 };          -- FFXIV's pink fill
+M.CAST_COL = { 0.96, 0.84, 0.52, 1 };          -- FFXIV's gold fill
 M.CAST_NAME = { 0.98, 0.91, 0.72, 1 };
 M.CAST_GOLD = { 0.96, 0.84, 0.52, 1 };
 M.INTERRUPTED_COL = { 0.95, 0.32, 0.30, 1 };
+M.CAST_RIM, M.CAST_GLOW = W.textLayers(M.CAST_GOLD);
+M.CAST_RIM_I, M.CAST_GLOW_I = W.textLayers(M.INTERRUPTED_COL);
 
 local function myServerId()
     local ok, id = pcall(function () return AshitaCore:GetMemoryManager():GetParty():GetMemberServerId(0); end);
@@ -650,9 +656,14 @@ end
 local function mix(a, b, t) return { a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t, a[3] + (b[3] - a[3]) * t, 1 }; end
 
 -- Text with a dark rim all round, as FFXIV draws names over the world.
-outlined = function(dl, x, y, text, col, size, bold, rimA)
-    local o = math.max(1, math.floor(1.2 * theme.s + 0.5));
+local rimDirs = { { -1, -1 }, { 0, -1 }, { 1, -1 }, { -1, 0 }, { 1, 0 }, { -1, 1 }, { 0, 1 }, { 1, 1 } };
+outlined = function(dl, x, y, text, col, size, bold, rimA, rimW, rimB, rimWB)
+    local o = math.max(1, math.floor((rimW or 1.2) * theme.s + 0.5));
     local rim = type(rimA) == 'table' and rimA or { 0, 0, 0, rimA or 0.8 };
+    if rimB then   -- outer layer (a lighter, fainter blue): the glow round the stroke
+        local o2 = math.max(1, math.floor((rimWB or 3) * theme.s + 0.5));
+        for _, d in ipairs(rimDirs) do W.text(dl, x + d[1] * o2, y + d[2] * o2, text, rimB, size, bold, false); end
+    end
     W.text(dl, x - o, y, text, rim, size, bold, false);
     W.text(dl, x + o, y, text, rim, size, bold, false);
     W.text(dl, x, y - o, text, rim, size, bold, false);
@@ -746,7 +757,7 @@ local function drawTarget(win)
     local nx = win.x + 2 * s;
     local lv = M.level(e);
     if lv then
-        outlined(dl, nx, win.y + 10 * s, 'Lv', { 1, 1, 1, 1 }, 13, true);
+        outlined(dl, nx, W.onBaseline(win.y + 6 * s, 18, true, 13, true) or (win.y + 10 * s), 'Lv', { 1, 1, 1, 1 }, 13, true);
         nx = nx + W.measure('Lv', 13, true) + 2 * s;
         outlined(dl, nx, win.y + 6 * s, lv, { 1, 1, 1, 1 }, 18, true);
         nx = nx + W.measure(lv, 18, true) + 7 * s;
@@ -787,11 +798,10 @@ end
 -- a shorter MP bar with the MP; to the right the statuses, and under them a thin TP gauge (as FFXIV's own
 -- list carried TP, in its Heavensward days). The other parties of an alliance follow, smaller.
 M.PARTY_HEAD = 22;      -- the header's strip
-M.PARTY_ROW = 54;
+M.PARTY_ROW = 50;
 M.PARTY_LEAD = 12;      -- room at the left for the targeted member's arrow
 M.PARTY_MAIN = 274;     -- the arrow, icon, name, HP / MP and TP under them; the statuses to the right
 M.ALLY_HEAD, M.ALLY_ROW = 20, 24;
-M.PARTY_CAST_AT = 0.45;  -- a member's cast: from this far along HP-to-MP, on the name's line
 local ROW = M.PARTY_ROW;
 
 ---A party member's statuses as the party list shows them (only yours, if so set). Your own row: your list,
@@ -808,6 +818,8 @@ M.TP_COL = { 0.55, 0.78, 1.00, 1 };
 M.PARTY_HP = { 0.80, 0.93, 0.98, 1 };       -- FFXIV's pale bars
 M.PARTY_HP_LOW = { 1.00, 0.52, 0.40, 1 };
 M.PARTY_MP = { 0.97, 0.68, 0.86, 1 };
+M.PARTY_RIM, M.PARTY_GLOW = W.textLayers({ 0.40, 0.58, 0.80 });
+M.PARTY_NUM_RIM = { 0.5, 0.5, 0.5, 0.4 };  -- HP/MP numbers' rim: mid gray at .4 (single layer, no glow)
 
 ---How a TP gauge shows tp: { frac, ready, col, numCol }.
 function M.tpLook(tp)
@@ -816,7 +828,7 @@ function M.tpLook(tp)
     return {
         frac = math.min(tp, M.TP_MAX) / M.TP_MAX, ready = ready,
         col = ready and M.TP_READY_COL or M.TP_COL,
-        numCol = ready and M.TP_READY_COL or theme.C.dim,
+        numCol = ready and M.TP_READY_COL or { 1, 1, 1, 1 },
     };
 end
 
@@ -923,9 +935,9 @@ end
 M.partyBar = partyBar;
 
 -- Text with a dark rim, right-aligned at x (FFXIV's numbers under its bars).
-local function rimRight(dl, x, y, text, col, size, bold)
+local function rimRight(dl, x, y, text, col, size, bold, rimA, rimW, rimB, rimWB)
     local w = W.measure(text, size, bold);
-    outlined(dl, x - w, y, text, col, size, bold);
+    outlined(dl, x - w, y, text, col, size, bold, rimA, rimW, rimB, rimWB);
 end
 
 ---text, cut with "..." to fit w at a size (FFXIV's long names).
@@ -937,7 +949,8 @@ function M.fit(text, w, size, bold)
     return text:sub(1, n) .. '...';
 end
 
--- The party slot's number: a small gold square, the digit on it. Yours: dark, in an orange frame (FFXIV's).
+-- The party slot's number: a small gold square, the digit on it. Yours: dark, in an orange frame
+-- (FFXIV's), sitting on top of the HP bar's left end.
 local function slotBadge(dl, x0, y0, n, s, a, own)
     local sz = 14 * s;
     if own then
@@ -1018,31 +1031,29 @@ function M.partyTitle(n)
 end
 
 ---Where a row's pieces go, from its top-left (x, y) at size s, in a box w wide: { arrow = x, icon = { x0, y0,
----x1, y1 }, badge = { x, y }, name = x, hp = { x0, x1 }, mp, bars = { y0, y1 }, nums = y, tp = { x0, x1 },
----tpBar = { y0, y1 }, tpNum = { x, y }, statuses = { x, y, w } }. HP and MP under the name, their numbers
----under their right ends; the thin TP gauge under those, its number at its right; the statuses to the right
----(their times under them).
+---x1, y1 }, badge = { x, y }, name = x, hp = { x0, x1 }, mp, tp, bars = { y0, y1 }, nums = y,
+---statuses = { x, y, w } }. HP, MP and TP share one line under the name in equal thirds (TP's 1000/2000
+---ticks ride its third), their numbers under their right ends; the statuses to the right (their times under them).
 function M.partyLayout(x, y, w, s)
     local main = math.min(w, M.PARTY_MAIN * s);
     local lx = x + M.PARTY_LEAD * s;
-    local tx = lx + 38 * s;
-    local mpW, gap = 56 * s, 5 * s;
+    local tx = lx + 42 * s;
+    local gap = 5 * s;
     local right = x + main - 4 * s;
+    local third = (right - tx - 2 * gap) / 3;
     local sx = x + main + 8 * s;
     local sw = math.max(0, x + w - sx - 2 * s);
     return {
         main = main,
         arrow = x,
         icon = { lx + 2 * s, y + 6 * s, lx + 34 * s, y + 38 * s },
-        badge = { tx, y + 4 * s },
-        name = tx + 17 * s,
-        hp = { tx, right - mpW - gap },
-        mp = { right - mpW, right },
-        bars = { y + 24 * s, y + 29 * s },
-        nums = y + 29 * s,
-        tp = { tx, right - 40 * s },
-        tpBar = { y + 47 * s, y + 50 * s },
-        tpNum = { right, y + 42 * s },
+        badge = { tx, y + 15 * s },
+        name = tx + 19 * s,
+        hp = { tx, tx + third },
+        mp = { tx + third + gap, tx + 2 * third + gap },
+        tp = { tx + 2 * third + 2 * gap, right },
+        bars = { y + 31 * s, y + 36 * s },
+        nums = y + 33 * s,
         statuses = { sx, y + 0 * s, sw },
     };
 end
@@ -1055,12 +1066,14 @@ local function drawRow(dl, win, p, i, y, cur, leader, aggro, s)
     imgui.SetCursorScreenPos({ win.x, y });
     local x, _, hover = W.hit('##pm' .. i, L.main, (ROW - 2) * s);
     local targeted = p.index == cur and cur ~= 0;
+    local sy0 = y - 3 * s;   -- selection/hover box top: 3 above the row, so the pad around the job
+    -- badge (top y+6, bottom y+38) reads even: 9 above, 10 below (the numbers need the low side)
     if targeted then
-        if not theme.piece(dl, theme.P.rowSelect, x, y, x + L.main, y + (ROW - 2) * s) then
-            dl:AddRectFilled({ x, y }, { x + L.main, y + (ROW - 2) * s }, theme.u32(theme.C.select), 4 * s);
+        if not theme.piece(dl, theme.P.rowSelect, x, sy0, x + L.main, y + (ROW - 2) * s) then
+            dl:AddRectFilled({ x, sy0 }, { x + L.main, y + (ROW - 2) * s }, theme.u32(theme.C.select), 4 * s);
         end
     elseif hover then
-        dl:AddRectFilled({ x, y }, { x + L.main, y + (ROW - 2) * s }, theme.u32(theme.C.hover), 4 * s);
+        dl:AddRectFilled({ x, sy0 }, { x + L.main, y + (ROW - 2) * s }, theme.u32(theme.C.hover), 4 * s);
     end
     local clickedL, clickedR = imgui.IsItemClicked(0), imgui.IsItemClicked(1);
     local a = p.here and 1 or 0.45;
@@ -1076,42 +1089,53 @@ local function drawRow(dl, win, p, i, y, cur, leader, aggro, s)
         outlined(dl, ic[1] - 3 * s, ic[4] - 9 * s, 'A', { 1.00, 0.55, 0.35, 1 }, 14, true);
         dl:AddRectFilled({ ic[1] + 9 * s, ic[4] + 1 * s }, { ic[3] - 2 * s, ic[4] + 4 * s }, theme.u32({ 1.00, 0.45, 0.30 }, 0.95), 1 * s);
     end
-    -- the slot's number, Lv and the name
-    slotBadge(dl, L.badge[1], L.badge[2], i, s, a, p.slot == 0);
+    -- the slot's number, Lv and the name: badge sitting on the HP bar's top line (bars
+    -- y+31s..36s, badge 14 tall at y+15s), text baseline just over the bar's top line, all
+    -- drawn over the bars, which go first below
     local nx = L.name;
+    local nameAsc = W.ascent(19, true);
+    local nameY = nameAsc and (L.bars[1] - 2.5 * s - nameAsc) or (y + 1 * s);
+    local lvX, lv;
     if (p.level or 0) > 0 then
-        outlined(dl, nx, y + 6 * s, 'Lv', { 1, 1, 1, a }, 11, true);
-        nx = nx + W.measure('Lv', 11, true) + 1 * s;
-        local lv = tostring(p.level);
-        outlined(dl, nx, y + 2 * s, lv, { 1, 1, 1, a }, 15, 'number');
-        nx = nx + W.measure(lv, 15, 'number') + 5 * s;
+        lvX = nx;
+        nx = nx + W.measure('Lv', 13, true) + 1 * s;
+        lv = tostring(p.level);
+        nx = nx + W.measure(lv, 18, 'number') + 5 * s;
     end
-    local nameCol = p.trust and { 0.80, 0.92, 0.80, a } or { 1, 1, 1, a };
-    -- casting: what, over a thin gauge, on the right of the name's line (the name keeps the left)
+    local nameCol = p.trust and { 0.80, 0.92, 0.80, a } or { 1, 1, 1, a * 0.95 };
+    -- casting: a cast bar over the name's line (below), the spell's name on the line at the right
     local k = p.here and M.memberCast(p) or nil;
-    local castL = k and L.hp[1] + (L.mp[2] - L.hp[1]) * M.PARTY_CAST_AT or nil;
-    outlined(dl, nx, y + 1 * s, M.fit(M.displayName(p.name, nameMode(), p.trust), (castL and castL - 6 * s or L.mp[2]) - nx, 16, true), nameCol, 16, true);
-    if k then
-        local label = k.interrupted and 'Interrupted' or (k.name or '');
-        rimRight(dl, L.mp[2], y + 1 * s, M.fit(label, L.mp[2] - castL, 13, true),
-            k.interrupted and M.INTERRUPTED_COL or M.CAST_NAME, 13, true);
-        partyBar(dl, castL, y + 17 * s, L.mp[2], y + 19.5 * s, k.frac or 0,
-            k.interrupted and M.INTERRUPTED_COL or M.CAST_COL, s, a);
-    end
+    local label = k and (k.interrupted and 'Interrupted' or (k.name or ''));
     -- HP and MP, their numbers under their right ends
     local b0, b1 = L.bars[1], L.bars[2];
     partyBar(dl, L.hp[1], b0, L.hp[2], b1, p.hpp / 100, p.hpp <= 25 and M.PARTY_HP_LOW or M.PARTY_HP, s, a);
     partyBar(dl, L.mp[1], b0, L.mp[2], b1, p.mpp / 100, M.PARTY_MP, s, a);
-    rimRight(dl, L.hp[2], L.nums, tostring(p.hp), { 1, 1, 1, a }, 15, 'number');   -- party numerals in the number face
-    rimRight(dl, L.mp[2], L.nums, tostring(p.mp), { 1, 1, 1, a }, 15, 'number');
+    slotBadge(dl, L.badge[1], L.badge[2], i, s, a, p.slot == 0);
+    if lv then
+        outlined(dl, lvX, W.onBaseline(nameY, 19, true, 13, true) or (y + 6 * s), 'Lv', { 1, 1, 1, a * 0.95 }, 13, true, M.PARTY_RIM, 1, M.PARTY_GLOW, 1);
+        outlined(dl, lvX + W.measure('Lv', 13, true) + 1 * s, W.onBaseline(nameY, 19, true, 18, 'number') or (y + 2 * s), lv, { 1, 1, 1, a * 0.95 }, 18, 'number', M.PARTY_RIM, 1, M.PARTY_GLOW, 1);
+    end
+    outlined(dl, nx, nameY, M.fit(M.displayName(p.name, nameMode(), p.trust), k and math.max(0, L.tp[2] - W.measure(label, 19, true) - 8 * s - nx) or (L.tp[2] - nx), 19, true), nameCol, 19, true, M.PARTY_RIM, 1, M.PARTY_GLOW, 1);
+    if k then
+        -- FFXIV's party cast bar: HP-bar-like, over the name line; the spell's name sits on
+        -- the name line itself at its right end, at the name's size
+        local cTop = y + 8 * s;
+        partyBar(dl, L.hp[1], cTop, L.tp[2], cTop + 5 * s, k.frac or 0,
+            k.interrupted and M.INTERRUPTED_COL or M.CAST_COL, s, a);
+        rimRight(dl, L.tp[2], nameY, M.fit(label, L.tp[2] - L.hp[1], 19, true),
+            k.interrupted and M.INTERRUPTED_COL or { 1, 1, 1, a * 0.94 }, 19, true,
+            k.interrupted and M.CAST_RIM_I or M.CAST_RIM, 1, k.interrupted and M.CAST_GLOW_I or M.CAST_GLOW, 1);
+    end
+    rimRight(dl, L.hp[2], L.nums, tostring(p.hp), { 1, 1, 1, a }, 15, 'number', M.PARTY_NUM_RIM);   -- party numerals in the number face
+    rimRight(dl, L.mp[2], L.nums, tostring(p.mp), { 1, 1, 1, a }, 15, 'number', M.PARTY_NUM_RIM);
     -- the statuses to the right (their times under them)
     if p.here and L.statuses[3] >= M.PARTY_ICON * s then
         M.drawStatuses(dl, L.statuses[1], L.statuses[2], L.statuses[3], M.memberStatuses(p), M.PARTY_ICON, s);
     end
-    -- the thin TP gauge under HP and MP (ready: gold, glowing), its number at its right
+    -- the TP third of the bar line (ready: gold, pulsing outline), its number under its right end
     do
         local k = M.tpLook(p.tp);
-        local t0, t1 = L.tpBar[1], L.tpBar[2];
+        local t0, t1 = L.bars[1], L.bars[2];
         if k.ready then
             local pa = 0.5 + 0.5 * M.pulse();
             dl:AddRect({ L.tp[1] - 3 * s, t0 - 3 * s }, { L.tp[2] + 3 * s, t1 + 3 * s }, theme.u32(M.TP_READY_COL, 0.45 * pa * a), 3 * s, 0, 2 * s);
@@ -1121,9 +1145,9 @@ local function drawRow(dl, win, p, i, y, cur, leader, aggro, s)
             local tx = L.tp[1] + (L.tp[2] - L.tp[1]) * t / 3;
             dl:AddLine({ tx, t0 }, { tx, t1 }, theme.u32({ 0, 0, 0 }, 0.6 * a), 1.2 * s);
         end
-        rimRight(dl, L.tpNum[1], L.tpNum[2], tostring(p.tp), { k.numCol[1], k.numCol[2], k.numCol[3], a }, k.ready and 14 or 12, 'number');
+        rimRight(dl, L.tp[2], L.nums, tostring(p.tp), { k.numCol[1], k.numCol[2], k.numCol[3], a }, 15, 'number', M.PARTY_NUM_RIM);
         local mx, my = imgui.GetMousePos();
-        if mx >= L.tp[1] and mx <= L.tpNum[1] and my >= t0 - 6 * s and my <= y + (ROW - 2) * s then
+        if mx >= L.tp[1] and mx <= L.tp[2] and my >= t0 - 6 * s and my <= y + (ROW - 2) * s then
             W.tip({ { ('TP %d / %d'):format(p.tp, M.TP_MAX), theme.C.title, 14, true },
                 { k.ready and 'A weapon skill is ready.' or ('%d more for a weapon skill.'):format(M.TP_READY - p.tp),
                   k.ready and M.TP_READY_COL or theme.C.dim, 12 } });

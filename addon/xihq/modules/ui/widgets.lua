@@ -45,6 +45,63 @@ local function pushFont(size, bold)
     return pcall(imgui.PushFont, f, math.floor(size * theme.s * (theme.fontScale or 1) + 0.5));
 end
 
+-- Baseline distance from a draw's y (the line box's top) at a font size and face, from the baked
+-- font's ascent: faces and sizes share a y by their tops, so baselines drift; aligning by this puts
+-- mixed text on one baseline. Nil (callers keep top alignment) under the XIV glyph sheets, whose
+-- metrics are sprites', and where the binding has no baked fonts.
+local ascCache = setmetatable({}, { __mode = 'k' });
+---Baseline offset in px at a font size (1080p px) and face, or nil when unavailable.
+function W.ascent(size, bold)
+    if xiv() then return nil; end
+    local f = theme.fontFor(bold);
+    if not f or not f.GetFontBaked then return nil; end
+    local eff = math.floor((size or 15) * theme.s * (theme.fontScale or 1) + 0.5);
+    local bySize = ascCache[f];
+    if not bySize then bySize = {}; ascCache[f] = bySize; end
+    local a = bySize[eff];
+    if a == nil then
+        local ok, baked = pcall(function () return f:GetFontBaked(eff); end);
+        a = (ok and baked and baked.Ascent) or 0;
+        bySize[eff] = a;
+    end
+    return a > 0 and a or nil;
+end
+---y so text at size/bold shares the baseline of refSize/refBold drawn at y; nil when unavailable
+---(callers keep their hand-tuned y as the fallback).
+function W.onBaseline(y, refSize, refBold, size, bold)
+    local a, b = W.ascent(refSize, refBold), W.ascent(size, bold);
+    if a and b then return y + a - b; end
+    return nil;
+end
+
+---Stepped rim/glow colors for outlined text from an accent color { r, g, b } (0..1): the rim is
+---the accent darkened (value x0.41) and saturated (x1.85) at 40% alpha, the glow is the accent
+---itself at 15% — two layers round a near-white fill, as FFXIV's names are drawn. Returns rim, glow.
+function W.textLayers(accent)
+    local r, g, b = accent[1], accent[2], accent[3];
+    local mx, mn = math.max(r, g, b), math.min(r, g, b);
+    local d = mx - mn;
+    local h = 0;
+    if d > 0 then
+        if mx == r then h = (60 * ((g - b) / d) + 360) % 360;
+        elseif mx == g then h = 60 * ((b - r) / d) + 120;
+        else h = 60 * ((r - g) / d) + 240; end
+    end
+    local s = math.min(1, (mx > 0 and d / mx or 0) * 1.85);
+    local v = mx * 0.41;
+    local c = v * s;
+    local x = c * (1 - math.abs((h / 60) % 2 - 1));
+    local m = v - c;
+    local rr, gg, bb;
+    if h < 60 then rr, gg, bb = c, x, 0;
+    elseif h < 120 then rr, gg, bb = x, c, 0;
+    elseif h < 180 then rr, gg, bb = 0, c, x;
+    elseif h < 240 then rr, gg, bb = 0, x, c;
+    elseif h < 300 then rr, gg, bb = x, 0, c;
+    else rr, gg, bb = c, 0, x; end
+    return { rr + m, gg + m, bb + m, 0.40 }, { r, g, b, 0.15 };
+end
+
 ---Text size at a font size (1080p px).
 function W.measure(text, size, bold)
     text = shown(text);
