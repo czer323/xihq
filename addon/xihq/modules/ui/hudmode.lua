@@ -52,10 +52,16 @@ end
 
 local function put(list)
     for _, def in ipairs(hl().elements()) do
-        local p = list[def.id];
-        if p and not def.external then
+        if not def.external then
             local st = wm().state(def.id);
-            st.x, st.y, st.size = p.x, p.y, wm().ownSize(p);
+            local p = list[def.id];
+            if p then
+                st.x, st.y, st.size = p.x, p.y, wm().ownSize(p);
+            else
+                -- absent from this input's kept places: at its home (a store entry found beside a
+                -- Default-ed layout must not resurrect the placement Default cleared)
+                st.x, st.y, st.size = nil, nil, nil;
+            end
         end
     end
 end
