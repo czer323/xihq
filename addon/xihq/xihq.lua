@@ -254,7 +254,7 @@ pcall(require('modules.targeting.init').migrate, xui.settings);   -- Tab cycles 
 -- Ashita's own save if that can't)
 local function save()
     local okS, done = pcall(require('lib.settingsave').save, settings, 'settings', addon and addon.name);
-    if not (okS and done) then settings.save(); end
+    if not (okS and done) then pcall(settings.save); end   -- never let a save fault unload XIHQ
 end
 require('lib.maps').qualityOf = function () return xui.settings.ui.map_quality; end
 local classicNotice;   -- says so when XIHQ comes up off (classic mode); set below, after say

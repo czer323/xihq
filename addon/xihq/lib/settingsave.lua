@@ -6,9 +6,10 @@
 * HD packs, that spike was enough to have pictures refused. Here each line is made once and the file joined at
 * the end: 0.8 MB made for that file.
 *
-* M.save(lib, alias): writes lib.cache[alias].settings to lib.settings_path() .. alias .. '.lua'. False (nothing
-* written) when that isn't there; an error in the table (a value of a kind Ashita can't save) is raised, as
-* Ashita's raises it. xihq.lua falls back to Ashita's own save on either.
+* written) when that isn't there. Function values are skipped, as they are never stored settings: a
+* T{} method can surface through pairs (duty's size, say) where reading it raw gives nil. Other
+* errors in the table are raised, as Ashita's raises them. xihq.lua falls back to Ashita's own
+* save on failure, and protects that too: a save must never unload the add-on.
 --]]
 
 local M = {};
@@ -40,13 +41,14 @@ local function walk(s, p, parents, body, name)
                 local at = p .. '[' .. key(k) .. ']';
                 local tv = type(v);
                 local val;
-                if tv == 'boolean' then val = tostring(v);
+                if tv == 'function' then val = false;   -- never a stored setting: a T{} method pairs()
+                elseif tv == 'boolean' then val = tostring(v);   -- surfaces (e.g. size), absent read raw
                 elseif tv == 'number' then val = num(v);
                 elseif tv == 'string' then val = str(v);
                 else
                     error(fmt('[%s] Unsupported settings type detected while parsing settings file: %s -- %s', name, at, tv));
                 end
-                body[#body + 1] = at .. ' = ' .. val .. ';\n';
+                if val ~= false then body[#body + 1] = at .. ' = ' .. val .. ';\n'; end
             end
         end
     end
