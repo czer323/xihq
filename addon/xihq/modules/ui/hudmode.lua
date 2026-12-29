@@ -44,7 +44,7 @@ local function same(a, b)
     if not a or not b then return false; end
     for id, p in pairs(a) do
         local q = b[id];
-        if not q or q.x ~= p.x or q.y ~= p.y or q.size ~= p.size then return false; end
+        if not q or q.x ~= p.x or q.y ~= p.y or wm().ownSize(q) ~= wm().ownSize(p) then return false; end
     end
     for id in pairs(b) do if not a[id] then return false; end end
     return true;
@@ -55,7 +55,7 @@ local function put(list)
         local p = list[def.id];
         if p and not def.external then
             local st = wm().state(def.id);
-            st.x, st.y, st.size = p.x, p.y, p.size;
+            st.x, st.y, st.size = p.x, p.y, wm().ownSize(p);
         end
     end
 end
